@@ -98,7 +98,7 @@ def current_user(authorization: str = Header(default="")):
     else:
         try:
             u = sb.auth.get_user(token).user
-          except Exception as e:
+        except Exception as e:
             raise HTTPException(401, "Session expired: " + str(e)[:150])
         if not u or not u.email:
             raise HTTPException(401, "Session expired")
