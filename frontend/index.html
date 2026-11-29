@@ -92,7 +92,7 @@ async function getToken(){if(TOK)return TOK;if(!sb)return null;const {data}=awai
 const API={base:window.ESTATEFLOW_API||'http://127.0.0.1:8000',useMock:false,
 endpoints:{health:'/api/health',state:'/api/state',leads:'/api/leads',properties:'/api/properties',appointments:'/api/appointments',followups:'/api/followups',chat:'/api/chat'},
 async call(m,p,body){if(this.useMock)return null;const h={'Content-Type':'application/json'};const t=await getToken();if(t)h.Authorization='Bearer '+t;const r=await fetch(this.base+p,{method:m,headers:h,body:body?JSON.stringify(body):undefined});if(r.status===401&&t&&p!=='/api/auth/me'){signOut('Session expired. Please sign in again.');throw new Error('Not signed in')}if(!r.ok){let d='';try{d=(await r.json()).detail}catch(e){}throw new Error(typeof d==='string'&&d?d:'API '+r.status)}return r.json()},
-list(k){return this.call('GET',this.endpoints[k])},create(k,b){return this.call('POST',this.endpoints[k],b)},update(k,id,b){return this.call('PATCH',this.endpoints[k]+'/'+id,b)},chat(msg){return this.call('POST',this.endpoints.chat,{message:msg})}};
+list(k){return this.call('GET',this.endpoints[k])},create(k,b){return this.call('POST',this.endpoints[k],b)},update(k,id,b){return this.call('PATCH',this.endpoints[k]+'/'+id,b)},chat(msg,hist){return this.call('POST',this.endpoints.chat,{message:msg,history:hist||[]})}};
 let online=true;
 async function sync(){try{Object.assign(db,await API.list('state'));online=true}catch(e){online=false}render()}
 async function commit(p){try{await p}catch(e){toast('Backend error: '+e.message);return false}await sync();return true}
@@ -187,7 +187,7 @@ doneFu:async id=>{if(await commit(API.update('followups',id,{st:'Completed'})))t
 moveFu:async id=>{const f=db.followups.find(x=>x.id===id);const d=new Date(f.due);d.setDate(d.getDate()+1);if(await commit(API.update('followups',id,{due:d.toISOString().slice(0,10)})))toast('Rescheduled')}};
 
 /* AI chat UI: no fake answers */
-function bindAI(){const send=async t=>{t=t.trim();if(!t)return;chat.push({r:'u',x:t});render();try{const r=await API.chat(t);chat.push({r:r.status==='ok'?'a':'s',x:r.reply})}catch(e){chat.push({r:'s',x:'Could not reach the backend at '+API.base+'.'})}render();const m=$('#msgs');m.scrollTop=m.scrollHeight};
+function bindAI(){const send=async t=>{t=t.trim();if(!t)return;const hist=chat.filter(m=>m.r==='u'||m.r==='a').slice(-10).map(m=>({role:m.r==='u'?'user':'assistant',content:m.x}));chat.push({r:'u',x:t});render();try{const r=await API.chat(t,hist);chat.push({r:r.status==='ok'?'a':'s',x:r.reply})}catch(e){chat.push({r:'s',x:'Could not reach the backend at '+API.base+'.'})}render();const m=$('#msgs');m.scrollTop=m.scrollHeight};
 $('#cs').onclick=()=>send($('#ci').value);$('#ci').onkeydown=e=>{if(e.key==='Enter')send($('#ci').value)};
 document.querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>send(b.dataset.sg));$('#nc').onclick=()=>{chat=[];render()}}
 </script></body></html>
